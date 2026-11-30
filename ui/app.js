@@ -132,6 +132,7 @@ function show(view) {
     search();
   }
   if (view === "settings") loadSettings();
+  if (view === "experimental") loadExperimental();
 }
 
 async function search() {
@@ -206,8 +207,11 @@ async function gsearch() {
   }
 }
 
-async function loadSettings() {
+function loadSettings() {
   loadGlobals();
+}
+
+async function loadExperimental() {
   let s;
   try {
     s = await invoke("get_status");
@@ -215,7 +219,10 @@ async function loadSettings() {
     say(String(err), true);
     return;
   }
-  $("horizon").value = s.horizon_path;
+  for (const k of ["horizon", "pomme"]) {
+    $(`${k}-path`).value = s[`${k}_path`];
+    $(`${k}-launch`).disabled = !s[`${k}_path`];
+  }
 }
 
 document.querySelector(".side").addEventListener("click", (e) => {
@@ -439,14 +446,30 @@ $("newform").addEventListener("submit", async (e) => {
   }
 });
 
-$("settings-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
+$("v-experimental").addEventListener("click", async (e) => {
+  const b = e.target.closest("button[data-act]");
+  if (!b) return;
+  const which = b.dataset.client;
   try {
-    await invoke("save_settings", { horizonPath: $("horizon").value });
-    say("Saved");
+    if (b.dataset.act === "save") {
+      await invoke("set_client_path", { which, path: $(`${which}-path`).value });
+      say("Saved");
+      loadExperimental();
+    }
+    if (b.dataset.act === "launch") {
+      await invoke("launch_client", { which });
+      say(`Started ${which === "pomme" ? "Pomme" : "Horizon"}`);
+    }
   } catch (err) {
     say(String(err), true);
   }
+});
+
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("a[data-url]");
+  if (!a) return;
+  e.preventDefault();
+  invoke("open_url", { url: a.dataset.url }).catch((err) => say(String(err), true));
 });
 
 let accts = { accounts: [], active: "", ms_ready: false };

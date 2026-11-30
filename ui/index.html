@@ -14,6 +14,7 @@
   <symbol id="vanilla" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></symbol>
   <symbol id="forge" viewBox="0 0 24 24"><path d="M5 5h9v4l5 3v3H5zM3 19h18"/></symbol>
   <symbol id="quilt" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 12h16M12 4v16"/></symbol>
+  <symbol id="flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M7.5 15h9"/></symbol>
   <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="mods" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></symbol>
   <symbol id="folder" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></symbol>
@@ -34,6 +35,7 @@
     <nav id="nav">
       <button class="on" data-view="library"><svg><use href="#library"/></svg>Library</button>
       <button data-view="browse"><svg><use href="#browse"/></svg>Browse</button>
+      <button data-view="experimental"><svg><use href="#flask"/></svg>Experimental</button>
     </nav>
     <div class="grow"></div>
     <button class="account" id="acct-btn">
@@ -81,13 +83,35 @@
       <div class="listwrap" id="results"></div>
     </section>
 
+    <section class="view" id="v-experimental" hidden>
+      <header><h1>Experimental</h1></header>
+      <div class="exp">
+        <p class="dim">Rust clients made by other projects. Oxide only starts them. They manage their own accounts, files and updates, and Oxide's mods and loaders don't apply to them. Expect rough edges.</p>
+        <section class="client">
+          <h2>Horizon</h2>
+          <p>Minecraft: Java Edition 26.3 rewritten from scratch in Rust. It does not run Java mods.</p>
+          <label>Path to the Horizon launcher<input id="horizon-path" spellcheck="false" placeholder="C:\path\to\horizon-launcher.exe"></label>
+          <div class="crow">
+            <button class="new" data-act="save" data-client="horizon">Save path</button>
+            <button class="new" data-act="launch" data-client="horizon" id="horizon-launch" disabled>Launch</button>
+            <a href="#" data-url="https://playhorizon.dev">playhorizon.dev</a>
+          </div>
+        </section>
+        <section class="client">
+          <h2>Pomme</h2>
+          <p>A Minecraft: Java Edition client written in Rust and Vulkan. It joins vanilla servers from 1.20 to 26.3. You sign in inside Pomme and need your own copy of the game.</p>
+          <label>Path to the Pomme client<input id="pomme-path" spellcheck="false" placeholder="C:\path\to\pomme-client.exe"></label>
+          <div class="crow">
+            <button class="new" data-act="save" data-client="pomme">Save path</button>
+            <button class="new" data-act="launch" data-client="pomme" id="pomme-launch" disabled>Launch</button>
+            <a href="#" data-url="https://pomme.rs">pomme.rs</a>
+          </div>
+        </section>
+      </div>
+    </section>
+
     <section class="view" id="v-settings" hidden>
       <header><h1>Settings</h1></header>
-      <form class="settings" id="settings-form">
-        <label for="horizon">Horizon executable</label>
-        <input id="horizon" type="text" placeholder="C:\path\to\horizon.exe" spellcheck="false">
-        <button class="new" type="submit">Save</button>
-      </form>
       <section class="gsec">
         <h2>Game settings for every new instance</h2>
         <p class="dim">Leave a box empty to keep the game's own default. These are written into each new or imported instance.</p>
@@ -117,6 +141,13 @@
         <h2>About Oxide</h2>
         <p>Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</p>
         <p>Oxide is made and run by its author, not by Mojang or Microsoft. Questions and problems: <b>oxidelauncher@proton.me</b></p>
+        <p>Huge thanks to the Horizon project and everyone who built, ported, tested and reviewed it, and to the Pomme project and all of its contributors. Oxide only starts their clients. They are their own projects with their own licenses.</p>
+        <p class="links">
+          <a href="#" data-url="https://playhorizon.dev">playhorizon.dev</a>
+          <a href="#" data-url="https://github.com/arismoko/horizon">github.com/arismoko/horizon</a>
+          <a href="#" data-url="https://pomme.rs">pomme.rs</a>
+          <a href="#" data-url="https://github.com/PommeMC/Client">github.com/PommeMC/Client</a>
+        </p>
         <p class="dim">Oxide keeps your settings, instances and an encrypted sign-in on this PC. It talks only to Microsoft, Xbox and Minecraft services for sign-in, to Mojang, Fabric, NeoForge and Adoptium for downloads, and to Modrinth for mods. It has no analytics and sends nothing to its author.</p>
       </section>
     </section>

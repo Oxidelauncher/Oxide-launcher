@@ -10,7 +10,7 @@ NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR 
 - Searches and installs mods and modpacks from Modrinth, and imports .mrpack files.
 - Applies your game settings (sensitivity, render distance and so on) and your own mods to every new or imported instance.
 - Signs in with a Microsoft account through Microsoft's own sign-in window.
-- Can start a separate Rust client (Horizon) if you point Oxide at it in Settings.
+- Has an Experimental tab that starts two Rust clients made by other projects, Horizon and Pomme, once you point Oxide at them.
 
 Oxide never includes or redistributes Minecraft. Game files are downloaded from Mojang's servers on your PC.
 
@@ -36,6 +36,13 @@ To build Microsoft sign-in in, put your own Azure app ID (approved by Mojang) in
 [env]
 OXIDE_MS_CLIENT_ID = "your-app-id"
 ```
+
+## Thanks
+
+A huge thank you to the Horizon project and everyone who built, ported, tested and reviewed it, and to the Pomme project and all of its contributors. Oxide only starts their clients. They are their own projects with their own licenses, and Oxide is not affiliated with them.
+
+- Horizon: https://playhorizon.dev and https://github.com/arismoko/horizon (MIT)
+- Pomme: https://pomme.rs and https://github.com/PommeMC/Client (GPL-3.0-or-later)
 
 ## Contact
 

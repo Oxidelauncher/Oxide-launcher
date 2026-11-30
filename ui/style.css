@@ -240,3 +240,15 @@ footer { justify-content: space-between; gap: 16px; }
 .grow-row { display: flex; gap: 8px; }
 .grow-row input { flex: 1; }
 .gsec .hit { padding: 8px 0; grid-template-columns: 32px 1fr 0 64px; }
+
+#v-experimental { overflow-y: auto; }
+.exp { display: flex; flex-direction: column; gap: 4px; padding: 20px; max-width: 620px; }
+.client { display: flex; flex-direction: column; gap: 10px; padding: 16px 0; border-top: 1px solid var(--line); margin-top: 12px; }
+.client h2 { font-size: 14px; font-weight: 600; }
+.client label { display: flex; flex-direction: column; gap: 4px; color: var(--dim); }
+.client input { height: 28px; padding: 0 10px; background: transparent; color: var(--text); border: 1px solid var(--line); border-radius: var(--r); font: inherit; user-select: text; }
+.crow { display: flex; align-items: center; gap: 8px; }
+.crow a { margin-left: auto; }
+a[data-url] { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.links { display: flex; flex-direction: column; gap: 2px; }
+.new:disabled { color: var(--dim); cursor: default; }

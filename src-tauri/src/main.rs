@@ -55,6 +55,8 @@ struct Config {
     #[serde(default)]
     horizon_path: String,
     #[serde(default)]
+    pomme_path: String,
+    #[serde(default)]
     ms_client_id: String,
     #[serde(default)]
     game: globals::GameSettings,
@@ -88,6 +90,7 @@ struct Hit {
 #[derive(Serialize)]
 struct Status {
     horizon_path: String,
+    pomme_path: String,
 }
 
 fn root() -> PathBuf {
@@ -255,16 +258,52 @@ fn open_folder(name: String) -> Result<(), String> {
 #[tauri::command]
 fn get_status() -> Result<Status, String> {
     let cfg = read_config()?;
-    Ok(Status { horizon_path: cfg.horizon_path })
+    Ok(Status { horizon_path: cfg.horizon_path, pomme_path: cfg.pomme_path })
 }
 
 #[tauri::command]
-fn save_settings(horizon_path: String) -> Result<(), String> {
-    let path = horizon_path.trim().to_string();
-    if !path.is_empty() && !Path::new(&path).is_file() {
-        return Err("That Horizon file doesn't exist.".into());
+fn set_client_path(which: String, path: String) -> Result<(), String> {
+    let path = path.trim().trim_matches('"').to_string();
+    if !path.is_empty() && !(Path::new(&path).is_file() && path.to_lowercase().ends_with(".exe")) {
+        return Err("That isn't an .exe file that exists.".into());
     }
-    set_config(|c| c.horizon_path = path)
+    match which.as_str() {
+        "horizon" => set_config(|c| c.horizon_path = path),
+        "pomme" => set_config(|c| c.pomme_path = path),
+        _ => Err("Unknown client.".into()),
+    }
+}
+
+#[tauri::command]
+fn launch_client(which: String) -> Result<(), String> {
+    let cfg = read_config()?;
+    let exe = match which.as_str() {
+        "horizon" => cfg.horizon_path,
+        "pomme" => cfg.pomme_path,
+        _ => return Err("Unknown client.".into()),
+    };
+    if exe.is_empty() {
+        return Err("Set the path first.".into());
+    }
+    let mut cmd = Command::new(&exe);
+    if let Some(dir) = Path::new(&exe).parent() {
+        cmd.current_dir(dir);
+    }
+    cmd.spawn().map_err(|e| format!("Couldn't start it: {e}"))?;
+    Ok(())
+}
+
+fn allowed_url(url: &str) -> bool {
+    ["https://playhorizon.dev", "https://github.com/arismoko/horizon", "https://pomme.rs", "https://github.com/PommeMC/Client"].contains(&url)
+}
+
+#[tauri::command]
+fn open_url(url: String) -> Result<(), String> {
+    if !allowed_url(&url) {
+        return Err("That link isn't allowed.".into());
+    }
+    Command::new("explorer.exe").arg(&url).spawn().map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 pub(crate) fn set_config(f: impl FnOnce(&mut Config)) -> Result<(), String> {
@@ -510,7 +549,9 @@ fn main() {
             create_instance,
             open_folder,
             get_status,
-            save_settings,
+            set_client_path,
+            launch_client,
+            open_url,
             launch,
             search_mods,
             install_mod,
@@ -659,5 +700,29 @@ mod tests {
     #[ignore]
     fn launch_forge() {
         selftest("Forge");
+    }
+
+    #[test]
+    fn open_url_allowlist() {
+        assert!(allowed_url("https://pomme.rs"));
+        assert!(allowed_url("https://github.com/PommeMC/Client"));
+        assert!(!allowed_url("https://pomme.rs.evil.com"));
+        assert!(!allowed_url("javascript:alert(1)"));
+        assert!(!allowed_url("https://github.com/PommeMC/Client/../../evil"));
+    }
+
+    #[test]
+    fn client_path_must_be_an_exe() {
+        let tmp = std::env::temp_dir().join("oxide-client-test");
+        let _ = fs::remove_dir_all(&tmp);
+        std::env::set_var("APPDATA", &tmp);
+        fs::create_dir_all(root()).unwrap();
+        let toml = concat!(env!("CARGO_MANIFEST_DIR"), "\\Cargo.toml");
+        assert!(set_client_path("pomme".into(), toml.into()).is_err());
+        assert!(set_client_path("nope".into(), String::new()).is_err());
+        let notepad = r"C:\Windows\System32\notepad.exe";
+        assert!(set_client_path("pomme".into(), notepad.into()).is_ok());
+        assert_eq!(get_status().unwrap().pomme_path, notepad);
+        let _ = fs::remove_dir_all(&tmp);
     }
 }
