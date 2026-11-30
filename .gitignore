@@ -1,0 +1,8 @@
+src-tauri/target/
+src-tauri/target-gated/
+src-tauri/target-online/
+src-tauri/.cargo/
+src-tauri/gen/
+src-tauri/icons/android/
+src-tauri/icons/ios/
+dist/

@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oxide</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="fabric" viewBox="0 0 24 24"><path d="M6 3v18M6 5h12l-3 4.5L18 14H6"/></symbol>
+  <symbol id="neoforge" viewBox="0 0 24 24"><path d="M4 8h13c0 3-2 4-4 4v3h4v3H7v-3h4v-3C8 12 5 11 4 8zM17 8h3"/></symbol>
+  <symbol id="rust" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M9 16V8h3.5a2 2 0 0 1 0 4H9m4 0 2.5 4M12 2v3m0 14v3M2 12h3m14 0h3"/></symbol>
+  <symbol id="vanilla" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="mods" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></symbol>
+  <symbol id="folder" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></symbol>
+  <symbol id="browse" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+  <symbol id="library" viewBox="0 0 24 24"><path d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v5H4zM14 15h6v5h-6z"/></symbol>
+  <symbol id="settings" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></symbol>
+</svg>
+
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M16 2 28 9v14l-12 7L4 23V9z" fill="#EA580C"/>
+        <path d="M16 2v14m0 0L4 9m12 7 12-7M16 16v14" stroke="#141414" stroke-width="2" fill="none" stroke-linejoin="round" opacity=".5"/>
+      </svg>
+      <span>Oxide</span>
+    </div>
+    <nav id="nav">
+      <button class="on" data-view="library"><svg><use href="#library"/></svg>Library</button>
+      <button data-view="browse"><svg><use href="#browse"/></svg>Browse</button>
+    </nav>
+    <div class="grow"></div>
+    <button class="account" id="acct-btn">
+      <svg class="head" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
+      <span id="acct-name">Sign in</span></button>
+    <nav>
+      <button data-view="settings"><svg><use href="#settings"/></svg>Settings</button>
+    </nav>
+  </aside>
+
+  <main>
+    <section class="view" id="v-library">
+      <header>
+        <h1>Library</h1>
+        <div class="tabs" id="tabs">
+          <button class="on" aria-pressed="true">All</button>
+          <button aria-pressed="false">Java</button>
+          <button aria-pressed="false">Rust</button>
+        </div>
+        <input id="search" type="search" placeholder="Search instances" aria-label="Search instances">
+        <button class="new" id="import">Import modpack</button>
+        <button class="new" id="new"><svg><use href="#plus"/></svg>New instance</button>
+      </header>
+      <div class="split">
+        <div class="listwrap">
+          <div class="row head">
+            <span>Instance</span><span>Version</span><span>Loader</span><span class="num">Mods</span><span>Last played</span>
+          </div>
+          <div id="list"></div>
+        </div>
+        <aside class="inspector" id="inspector"></aside>
+      </div>
+    </section>
+
+    <section class="view" id="v-browse" hidden>
+      <header>
+        <h1>Browse</h1>
+        <div class="tabs" id="kinds">
+          <button class="on" data-kind="mod" aria-pressed="true">Mods</button>
+          <button data-kind="modpack" aria-pressed="false">Modpacks</button>
+        </div>
+        <label class="target">Install to <select id="target"></select></label>
+        <input id="msearch" type="search" placeholder="Search mods" aria-label="Search mods">
+      </header>
+      <div class="listwrap" id="results"></div>
+    </section>
+
+    <section class="view" id="v-settings" hidden>
+      <header><h1>Settings</h1></header>
+      <form class="settings" id="settings-form">
+        <label for="horizon">Horizon executable</label>
+        <input id="horizon" type="text" placeholder="C:\path\to\horizon.exe" spellcheck="false">
+        <button class="new" type="submit">Save</button>
+      </form>
+      <section class="gsec">
+        <h2>Game settings for every new instance</h2>
+        <p class="dim">Leave a box empty to keep the game's own default. These are written into each new or imported instance.</p>
+        <form id="game-form">
+          <label>Mouse sensitivity (%)<input name="sensitivity" type="number" min="0" max="200"></label>
+          <label>Render distance (chunks)<input name="render_distance" type="number" min="2" max="32"></label>
+          <label>Simulation distance (chunks)<input name="simulation_distance" type="number" min="5" max="32"></label>
+          <label>FOV<input name="fov" type="number" min="30" max="110"></label>
+          <label>Max FPS (260 is unlimited)<input name="max_fps" type="number" min="10" max="260"></label>
+          <label>GUI scale (0 is auto)<input name="gui_scale" type="number" min="0" max="4"></label>
+          <label>VSync<select name="vsync"><option value="">Game default</option><option value="true">On</option><option value="false">Off</option></select></label>
+          <label>Fullscreen<select name="fullscreen"><option value="">Game default</option><option value="true">On</option><option value="false">Off</option></select></label>
+          <button class="new" type="submit">Save game settings</button>
+        </form>
+      </section>
+      <section class="gsec">
+        <h2>Mods for every instance</h2>
+        <p class="dim">Added to each new or imported Fabric or NeoForge instance, including modpacks. Existing instances keep what they have.</p>
+        <ul id="gmods"></ul>
+        <div class="grow-row">
+          <input id="gsearch" type="search" placeholder="Search Modrinth" aria-label="Search Modrinth">
+          <button class="new" id="gfiles" type="button">Add mod files</button>
+        </div>
+        <div id="gresults"></div>
+      </section>
+      <section class="about">
+        <h2>About Oxide</h2>
+        <p>Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</p>
+        <p>Oxide is made and run by its author, not by Mojang or Microsoft. Questions and problems: <b>oxidelauncher@proton.me</b></p>
+        <p class="dim">Oxide keeps your settings, instances and an encrypted sign-in on this PC. It talks only to Microsoft, Xbox and Minecraft services for sign-in, to Mojang, Fabric, NeoForge and Adoptium for downloads, and to Modrinth for mods. It has no analytics and sends nothing to its author.</p>
+      </section>
+    </section>
+  </main>
+
+  <footer><span id="status">Ready</span><span class="legal">Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</span></footer>
+</div>
+
+<dialog id="newdlg">
+  <form method="dialog" id="newform">
+    <h2>New instance</h2>
+    <label>Name<input name="name" required maxlength="40" autocomplete="off"></label>
+    <label>Minecraft version<input name="version" value="1.21.4" required maxlength="16" autocomplete="off"></label>
+    <label>Loader
+      <select name="loader"><option>Vanilla</option><option selected>Fabric</option><option>NeoForge</option><option>Rust</option></select>
+    </label>
+    <div class="dlgbtns">
+      <button type="button" class="new" id="cancel">Cancel</button>
+      <button type="submit" class="launch">Create</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="acctdlg">
+  <div class="acctbox">
+    <h2 id="acct-title">Choose how to play</h2>
+    <ul id="acct-list"></ul>
+    <section class="acctsec">
+      <button type="button" class="launch" id="ms-btn">Sign in with Microsoft</button>
+    </section>
+    <p class="dim acctsec" id="offline-lock" hidden>Offline mode unlocks after you sign in with a Microsoft account that owns Minecraft.</p>
+    <form class="acctsec" id="offline-form">
+      <label>Offline username<input name="name" required minlength="3" maxlength="16" autocomplete="off" spellcheck="false"></label>
+      <button class="new" type="submit">Play offline</button>
+    </form>
+    <p class="dim" id="acct-msg"></p>
+    <p class="dim legal-note">Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</p>
+    <div class="dlgbtns"><button type="button" class="new" id="acct-close">Close</button></div>
+  </div>
+</dialog>
+<script src="app.js"></script>
+</body>
+</html>
