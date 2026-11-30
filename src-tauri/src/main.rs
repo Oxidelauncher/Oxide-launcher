@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod auth;
+mod clients;
 mod globals;
 mod mc;
 mod packs;
@@ -274,25 +275,6 @@ fn set_client_path(which: String, path: String) -> Result<(), String> {
     }
 }
 
-#[tauri::command]
-fn launch_client(which: String) -> Result<(), String> {
-    let cfg = read_config()?;
-    let exe = match which.as_str() {
-        "horizon" => cfg.horizon_path,
-        "pomme" => cfg.pomme_path,
-        _ => return Err("Unknown client.".into()),
-    };
-    if exe.is_empty() {
-        return Err("Set the path first.".into());
-    }
-    let mut cmd = Command::new(&exe);
-    if let Some(dir) = Path::new(&exe).parent() {
-        cmd.current_dir(dir);
-    }
-    cmd.spawn().map_err(|e| format!("Couldn't start it: {e}"))?;
-    Ok(())
-}
-
 fn allowed_url(url: &str) -> bool {
     ["https://playhorizon.dev", "https://github.com/arismoko/horizon", "https://pomme.rs", "https://github.com/PommeMC/Client"].contains(&url)
 }
@@ -385,15 +367,7 @@ fn set_instance_account(name: String, account: String) -> Result<(), String> {
 
 async fn launch_inner(app: &tauri::AppHandle, inst: &Instance, account: &str) -> Result<std::process::Child, String> {
     if inst.loader == "Rust" {
-        let exe = read_config()?.horizon_path;
-        if exe.is_empty() {
-            return Err("Set the Horizon path in Settings first.".into());
-        }
-        let mut cmd = Command::new(&exe);
-        if let Some(dir) = Path::new(&exe).parent() {
-            cmd.current_dir(dir);
-        }
-        cmd.spawn().map_err(|e| format!("Couldn't start Horizon: {e}"))
+        clients::start_client(app, "horizon").await
     } else {
         mc::launch_java(Some(app), inst, account).await
     }
@@ -550,7 +524,8 @@ fn main() {
             open_folder,
             get_status,
             set_client_path,
-            launch_client,
+            clients::launch_client,
+            clients::install_client,
             open_url,
             launch,
             search_mods,

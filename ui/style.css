@@ -252,3 +252,5 @@ footer { justify-content: space-between; gap: 16px; }
 a[data-url] { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .links { display: flex; flex-direction: column; gap: 2px; }
 .new:disabled { color: var(--dim); cursor: default; }
+
+.what { font-size: 12px; max-width: 560px; }

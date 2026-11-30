@@ -86,12 +86,14 @@
     <section class="view" id="v-experimental" hidden>
       <header><h1>Experimental</h1></header>
       <div class="exp">
-        <p class="dim">Rust clients made by other projects. Oxide only starts them. They manage their own accounts, files and updates, and Oxide's mods and loaders don't apply to them. Expect rough edges.</p>
+        <p class="dim">Rust clients made by other projects. Both stay inside Oxide's folder and nothing is installed system-wide. Windows may warn about them because they aren't code-signed. Oxide only starts them. They manage their own accounts, files and updates, and Oxide's mods and loaders don't apply to them. Expect rough edges.</p>
         <section class="client">
           <h2>Horizon</h2>
           <p>Minecraft: Java Edition 26.3 rewritten from scratch in Rust. It does not run Java mods.</p>
+          <p class="dim what">Install downloads Horizon (about 75 MB) from its GitHub release, checks its checksum and saves it in Oxide's folder. The first Launch also downloads the Minecraft 26.3 files from Mojang (several hundred MB) and Java 25 if you don't have it, then runs Horizon's own prepare tool on them.</p>
           <label>Path to the Horizon launcher<input id="horizon-path" spellcheck="false" placeholder="C:\path\to\horizon-launcher.exe"></label>
           <div class="crow">
+            <button class="new" data-act="install" data-client="horizon">Install</button>
             <button class="new" data-act="save" data-client="horizon">Save path</button>
             <button class="new" data-act="launch" data-client="horizon" id="horizon-launch" disabled>Launch</button>
             <a href="#" data-url="https://playhorizon.dev">playhorizon.dev</a>
@@ -100,8 +102,10 @@
         <section class="client">
           <h2>Pomme</h2>
           <p>A Minecraft: Java Edition client written in Rust and Vulkan. It joins vanilla servers from 1.20 to 26.3. You sign in inside Pomme and need your own copy of the game.</p>
+          <p class="dim what">Install downloads Pomme (about 32 MB) from its GitHub release, checks its checksum and saves it in Oxide's folder. Pomme downloads its own game files and asks you to sign in the first time you start it.</p>
           <label>Path to the Pomme client<input id="pomme-path" spellcheck="false" placeholder="C:\path\to\pomme-client.exe"></label>
           <div class="crow">
+            <button class="new" data-act="install" data-client="pomme">Install</button>
             <button class="new" data-act="save" data-client="pomme">Save path</button>
             <button class="new" data-act="launch" data-client="pomme" id="pomme-launch" disabled>Launch</button>
             <a href="#" data-url="https://pomme.rs">pomme.rs</a>

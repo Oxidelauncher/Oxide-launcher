@@ -28,7 +28,7 @@ fn plain(s: &str) -> bool {
     !s.is_empty() && s.len() < 64 && s.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '+' | '-'))
 }
 
-fn mcdir() -> PathBuf {
+pub(crate) fn mcdir() -> PathBuf {
     root().join("mc")
 }
 
@@ -302,7 +302,7 @@ fn extract_natives(libs: &[Lib], dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn unzip(bytes: &[u8], dest: &Path) -> Result<(), String> {
+pub(crate) fn unzip(bytes: &[u8], dest: &Path) -> Result<(), String> {
     let mut z = zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(es)?;
     for i in 0..z.len() {
         let mut e = z.by_index(i).map_err(es)?;
@@ -572,6 +572,43 @@ pub(crate) fn offline_uuid(name: &str) -> String {
     format!("{}-{}-{}-{}-{}", &h[0..8], &h[8..12], &h[12..16], &h[16..20], &h[20..32])
 }
 
+async fn ensure_assets(app: Option<&AppHandle>, c: &reqwest::Client, v: &Value) -> Result<String, String> {
+    let idx = &v["assetIndex"];
+    let idx_id = idx["id"].as_str().unwrap_or("legacy").to_string();
+    let idx_path = mcdir().join("assets").join("indexes").join(format!("{idx_id}.json"));
+    download(c, idx["url"].as_str().unwrap_or(""), &idx_path, idx["sha1"].as_str(), None).await?;
+    let index: Value = serde_json::from_str(&fs::read_to_string(&idx_path).map_err(es)?).map_err(es)?;
+    let objects = mcdir().join("assets").join("objects");
+    let assets: Vec<Item> = index["objects"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter_map(|(_, o)| o["hash"].as_str().filter(|h| h.len() == 40 && h.chars().all(|c| c.is_ascii_hexdigit())).map(|h| (h, o["size"].as_u64())))
+        .map(|(h, size)| Item {
+            url: format!("https://resources.download.minecraft.net/{}/{h}", &h[..2]),
+            dest: objects.join(&h[..2]).join(h),
+            sha1: Some(h.to_string()),
+            trust: size,
+        })
+        .collect();
+    download_all(app, c, "Downloading assets", assets).await?;
+    Ok(idx_id)
+}
+
+pub(crate) async fn prepare_game(app: Option<&AppHandle>, mc: &str) -> Result<(PathBuf, PathBuf), String> {
+    let c = client()?;
+    ensure_vanilla(app, &c, mc).await?;
+    let v = read_version(mc)?;
+    ensure_assets(app, &c, &v).await?;
+    let server = &v["downloads"]["server"];
+    let jar = mcdir().join("versions").join(mc).join("server.jar");
+    say(app, "Downloading the server jar");
+    download(&c, server["url"].as_str().unwrap_or(""), &jar, server["sha1"].as_str(), None).await?;
+    let major = v["javaVersion"]["majorVersion"].as_u64().unwrap_or(25);
+    let java = ensure_java(app, &c, major).await?;
+    Ok((jar, java))
+}
+
 pub async fn launch_java(app: Option<&AppHandle>, inst: &Instance, account: &str) -> Result<Child, String> {
     let c = client()?;
     let mc = inst.version.as_str();
@@ -598,25 +635,7 @@ pub async fn launch_java(app: Option<&AppHandle>, inst: &Instance, account: &str
     }
     download_all(app, &c, "Downloading libraries", items).await?;
 
-    let idx = &v["assetIndex"];
-    let idx_id = idx["id"].as_str().unwrap_or("legacy").to_string();
-    let idx_path = mcdir().join("assets").join("indexes").join(format!("{idx_id}.json"));
-    download(&c, idx["url"].as_str().unwrap_or(""), &idx_path, idx["sha1"].as_str(), None).await?;
-    let index: Value = serde_json::from_str(&fs::read_to_string(&idx_path).map_err(es)?).map_err(es)?;
-    let objects = mcdir().join("assets").join("objects");
-    let assets: Vec<Item> = index["objects"]
-        .as_object()
-        .into_iter()
-        .flatten()
-        .filter_map(|(_, o)| o["hash"].as_str().filter(|h| h.len() == 40 && h.chars().all(|c| c.is_ascii_hexdigit())).map(|h| (h, o["size"].as_u64())))
-        .map(|(h, size)| Item {
-            url: format!("https://resources.download.minecraft.net/{}/{h}", &h[..2]),
-            dest: objects.join(&h[..2]).join(h),
-            sha1: Some(h.to_string()),
-            trust: size,
-        })
-        .collect();
-    download_all(app, &c, "Downloading assets", assets).await?;
+    let idx_id = ensure_assets(app, &c, &v).await?;
 
     drop(guard);
     let game = instance_dir(&inst.name);

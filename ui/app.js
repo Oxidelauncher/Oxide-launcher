@@ -223,6 +223,16 @@ async function loadExperimental() {
     $(`${k}-path`).value = s[`${k}_path`];
     $(`${k}-launch`).disabled = !s[`${k}_path`];
   }
+  if (!s.horizon_path && !autoHorizon) {
+    autoHorizon = true;
+    say("Installing Horizon");
+    invoke("install_client", { which: "horizon" })
+      .then((m) => {
+        say(m);
+        loadExperimental();
+      })
+      .catch((err) => say(String(err), true));
+  }
 }
 
 document.querySelector(".side").addEventListener("click", (e) => {
@@ -406,6 +416,7 @@ $("gresults").addEventListener("click", async (e) => {
 });
 
 let vseq = 0;
+let autoHorizon = false;
 
 async function loadVersions() {
   const sel = $("newform").elements.version;
@@ -451,6 +462,15 @@ $("v-experimental").addEventListener("click", async (e) => {
   if (!b) return;
   const which = b.dataset.client;
   try {
+    if (b.dataset.act === "install") {
+      b.disabled = true;
+      try {
+        say(await invoke("install_client", { which }));
+      } finally {
+        b.disabled = false;
+      }
+      loadExperimental();
+    }
     if (b.dataset.act === "save") {
       await invoke("set_client_path", { which, path: $(`${which}-path`).value });
       say("Saved");

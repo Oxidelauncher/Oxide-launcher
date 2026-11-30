@@ -37,6 +37,10 @@ To build Microsoft sign-in in, put your own Azure app ID (approved by Mojang) in
 OXIDE_MS_CLIENT_ID = "your-app-id"
 ```
 
+## What the Install buttons do
+
+In the Experimental tab, Install downloads the project's latest Windows release from its GitHub page, checks its SHA-256 checksum, and unpacks it into Oxide's own folder. It never runs an installer. Horizon is installed the first time you open the tab. Horizon's first Launch also downloads the Minecraft 26.3 files from Mojang and Java 25 if needed, then runs Horizon's own prepare tool on them.
+
 ## Thanks
 
 A huge thank you to the Horizon project and everyone who built, ported, tested and reviewed it, and to the Pomme project and all of its contributors. Oxide only starts their clients. They are their own projects with their own licenses, and Oxide is not affiliated with them.
