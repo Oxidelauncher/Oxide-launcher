@@ -6,7 +6,7 @@ NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR 
 
 ## What it does
 
-- Launches Vanilla, Fabric and NeoForge instances. Downloads Java for you if the right version is missing.
+- Launches Vanilla, Fabric, Quilt, Forge and NeoForge instances. Downloads Java for you if the right version is missing.
 - Searches and installs mods and modpacks from Modrinth, and imports .mrpack files.
 - Applies your game settings (sensitivity, render distance and so on) and your own mods to every new or imported instance.
 - Signs in with a Microsoft account through Microsoft's own sign-in window.

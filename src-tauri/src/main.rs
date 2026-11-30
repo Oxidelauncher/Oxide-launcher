@@ -207,7 +207,7 @@ fn make_instance(name: String, version: String, loader: String) -> Result<(), St
     if version.is_empty() || version.len() > 16 || !version.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-') {
         return Err("Version looks wrong. Use something like 1.21.4.".into());
     }
-    if !["Vanilla", "Fabric", "NeoForge", "Rust"].contains(&loader.as_str()) {
+    if !["Vanilla", "Fabric", "Quilt", "Forge", "NeoForge", "Rust"].contains(&loader.as_str()) {
         return Err("Unknown loader.".into());
     }
     let reserved = ["con", "prn", "aux", "nul"];
@@ -514,6 +514,7 @@ fn main() {
             launch,
             search_mods,
             install_mod,
+            mc::list_versions,
             packs::install_pack,
             packs::import_mrpack,
             globals::get_globals,
@@ -635,5 +636,28 @@ mod tests {
             assert!(blocked.is_ok());
         }
         assert!(owner_ok);
+    }
+
+    #[test]
+    #[ignore]
+    fn version_lists() {
+        for l in ["Vanilla", "Fabric", "Quilt", "Forge", "NeoForge"] {
+            let v = tauri::async_runtime::block_on(mc::list_versions(l.into())).unwrap();
+            println!("{l}: {} versions, newest {:?}", v.len(), v.first());
+            assert!(v.iter().any(|x| x == "1.21.4") || l == "Forge" || l == "NeoForge", "{l} list misses 1.21.4");
+            assert!(!v.is_empty(), "{l} list is empty");
+        }
+    }
+
+    #[test]
+    #[ignore]
+    fn launch_quilt() {
+        selftest("Quilt");
+    }
+
+    #[test]
+    #[ignore]
+    fn launch_forge() {
+        selftest("Forge");
     }
 }

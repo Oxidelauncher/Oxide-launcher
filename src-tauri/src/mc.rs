@@ -21,7 +21,7 @@ use tokio::sync::Semaphore;
 static INSTALL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 static PARTS: AtomicUsize = AtomicUsize::new(0);
 
-const HOSTS: &[&str] = &["mojang.com", "minecraft.net", "fabricmc.net", "maven.org", "neoforged.net", "adoptium.net", "github.com", "githubusercontent.com", "gitlab.com", "modrinth.com"];
+const HOSTS: &[&str] = &["mojang.com", "minecraft.net", "fabricmc.net", "maven.org", "neoforged.net", "minecraftforge.net", "quiltmc.org", "adoptium.net", "github.com", "githubusercontent.com", "gitlab.com", "modrinth.com"];
 const NO_WINDOW: u32 = 0x08000000;
 
 fn plain(s: &str) -> bool {
@@ -411,31 +411,25 @@ async fn neoforge_version(c: &reqwest::Client, mc: &str) -> Result<String, Strin
     all.iter().rev().find(|v| !v.contains("beta")).or(all.last()).map(|v| v.to_string()).ok_or_else(|| "NeoForge doesn't have a build for this Minecraft version.".to_string())
 }
 
-async fn ensure_neoforge(app: Option<&AppHandle>, c: &reqwest::Client, mc: &str, java: &Path) -> Result<String, String> {
-    let v = neoforge_version(c, mc).await?;
-    if !plain(&v) {
-        return Err("NeoForge returned an odd version.".into());
+async fn run_installer(app: Option<&AppHandle>, c: &reqwest::Client, java: &Path, base: &str, jar: &str, id: &str, label: &str) -> Result<String, String> {
+    if version_json(id).is_file() {
+        return Ok(id.to_string());
     }
-    let id = format!("neoforge-{v}");
-    if version_json(&id).is_file() {
-        return Ok(id);
-    }
-    say(app, "Downloading the NeoForge installer");
-    let base = format!("https://maven.neoforged.net/releases/net/neoforged/neoforge/{v}/neoforge-{v}-installer.jar");
+    say(app, format!("Downloading the {label} installer"));
     let sum = String::from_utf8_lossy(&fetch_bytes(c, &format!("{base}.sha1"), 1024).await?).to_string();
     let sum = sum.split_whitespace().next().unwrap_or("").to_string();
     if sum.len() != 40 {
-        return Err("The NeoForge installer has no checksum, so it wasn't run.".into());
+        return Err(format!("The {label} installer has no checksum, so it wasn't run."));
     }
-    let installer = root().join("runtimes").join(format!("neoforge-{v}-installer.jar"));
-    download(c, &base, &installer, Some(&sum), None).await?;
+    let installer = root().join("runtimes").join(jar);
+    download(c, base, &installer, Some(&sum), None).await?;
     let dir = mcdir();
     fs::create_dir_all(&dir).map_err(es)?;
     let profiles = dir.join("launcher_profiles.json");
     if !profiles.is_file() {
         fs::write(&profiles, r#"{"profiles":{}}"#).map_err(es)?;
     }
-    say(app, "Installing NeoForge (this takes a minute)");
+    say(app, format!("Installing {label} (this takes a minute)"));
     let (java, installer2, dir2) = (java.to_path_buf(), installer.clone(), dir.clone());
     let out = tauri::async_runtime::spawn_blocking(move || {
         Command::new(java).arg("-jar").arg(installer2).arg("--installClient").arg(dir2).current_dir(root()).creation_flags(NO_WINDOW).output()
@@ -443,12 +437,107 @@ async fn ensure_neoforge(app: Option<&AppHandle>, c: &reqwest::Client, mc: &str,
     .await
     .map_err(es)?
     .map_err(es)?;
-    if !out.status.success() || !version_json(&id).is_file() {
+    if !out.status.success() || !version_json(id).is_file() {
         let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
         let tail: String = text.chars().rev().take(400).collect::<Vec<_>>().into_iter().rev().collect();
-        return Err(format!("The NeoForge installer failed: {tail}"));
+        return Err(format!("The {label} installer failed: {tail}"));
+    }
+    Ok(id.to_string())
+}
+
+async fn ensure_neoforge(app: Option<&AppHandle>, c: &reqwest::Client, mc: &str, java: &Path) -> Result<String, String> {
+    let v = neoforge_version(c, mc).await?;
+    if !plain(&v) {
+        return Err("NeoForge returned an odd version.".into());
+    }
+    let base = format!("https://maven.neoforged.net/releases/net/neoforged/neoforge/{v}/neoforge-{v}-installer.jar");
+    run_installer(app, c, java, &base, &format!("neoforge-{v}-installer.jar"), &format!("neoforge-{v}"), "NeoForge").await
+}
+
+async fn ensure_forge(app: Option<&AppHandle>, c: &reqwest::Client, mc: &str, java: &Path) -> Result<String, String> {
+    let promos = get_json(c, "https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json").await?;
+    let p = &promos["promos"];
+    let fv = p[format!("{mc}-recommended")].as_str().or(p[format!("{mc}-latest")].as_str()).ok_or("Forge doesn't have a build for this Minecraft version.")?.to_string();
+    if !plain(&fv) || !plain(mc) {
+        return Err("Forge returned an odd version.".into());
+    }
+    let full = format!("{mc}-{fv}");
+    let base = format!("https://maven.minecraftforge.net/net/minecraftforge/forge/{full}/forge-{full}-installer.jar");
+    run_installer(app, c, java, &base, &format!("forge-{full}-installer.jar"), &format!("{mc}-forge-{fv}"), "Forge").await
+}
+
+async fn ensure_quilt(c: &reqwest::Client, mc: &str) -> Result<String, String> {
+    let loaders = get_json(c, &format!("https://meta.quiltmc.org/v3/versions/loader/{mc}")).await?;
+    let list = loaders.as_array().ok_or("Quilt doesn't support this Minecraft version yet.")?;
+    let lv = list
+        .iter()
+        .filter_map(|x| x["loader"]["version"].as_str())
+        .find(|v| !v.contains("beta") && !v.contains("pre"))
+        .or_else(|| list.first().and_then(|x| x["loader"]["version"].as_str()))
+        .ok_or("Quilt doesn't support this Minecraft version yet.")?
+        .to_string();
+    if !plain(&lv) {
+        return Err("Quilt returned an odd loader version.".into());
+    }
+    let id = format!("quilt-loader-{lv}-{mc}");
+    let p = version_json(&id);
+    if !p.is_file() {
+        let bytes = fetch_bytes(c, &format!("https://meta.quiltmc.org/v3/versions/loader/{mc}/{lv}/profile/json"), 5 << 20).await?;
+        let parsed: Value = serde_json::from_slice(&bytes).map_err(es)?;
+        if parsed["id"].as_str() != Some(id.as_str()) {
+            return Err("Quilt sent a profile with an unexpected name.".into());
+        }
+        write_atomic(&p, &bytes)?;
     }
     Ok(id)
+}
+
+async fn game_versions(c: &reqwest::Client, url: &str) -> Result<HashSet<String>, String> {
+    let v = get_json(c, url).await?;
+    Ok(v.as_array().into_iter().flatten().filter(|x| x["stable"] == true).filter_map(|x| x["version"].as_str().map(String::from)).collect())
+}
+
+async fn neoforge_games(c: &reqwest::Client) -> Result<HashSet<String>, String> {
+    let xml = String::from_utf8_lossy(&fetch_bytes(c, "https://maven.neoforged.net/releases/net/neoforged/neoforge/maven-metadata.xml", 8 << 20).await?).to_string();
+    Ok(xml
+        .split("<version>")
+        .skip(1)
+        .filter_map(|s| s.split("</version>").next())
+        .filter_map(|v| {
+            let mut p = v.split('.');
+            let (minor, patch) = (p.next()?, p.next()?);
+            Some(if patch == "0" { format!("1.{minor}") } else { format!("1.{minor}.{patch}") })
+        })
+        .collect())
+}
+
+async fn forge_games(c: &reqwest::Client) -> Result<HashSet<String>, String> {
+    let promos = get_json(c, "https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json").await?;
+    Ok(promos["promos"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter_map(|(k, _)| k.strip_suffix("-latest").or_else(|| k.strip_suffix("-recommended")).map(String::from))
+        .collect())
+}
+
+#[tauri::command]
+pub async fn list_versions(loader: String) -> Result<Vec<String>, String> {
+    if loader == "Rust" {
+        return Ok(vec!["26.3".into()]);
+    }
+    let c = client()?;
+    let manifest = get_json(&c, "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json").await?;
+    let releases: Vec<String> = manifest["versions"].as_array().into_iter().flatten().filter(|v| v["type"] == "release").filter_map(|v| v["id"].as_str().map(String::from)).collect();
+    let allowed = match loader.as_str() {
+        "Vanilla" => return Ok(releases),
+        "Fabric" => game_versions(&c, "https://meta.fabricmc.net/v2/versions/game").await?,
+        "Quilt" => game_versions(&c, "https://meta.quiltmc.org/v3/versions/game").await?,
+        "NeoForge" => neoforge_games(&c).await?,
+        "Forge" => forge_games(&c).await?,
+        _ => return Err("Unknown loader.".into()),
+    };
+    Ok(releases.into_iter().filter(|v| allowed.contains(v)).collect())
 }
 
 fn expand(s: &str, vars: &HashMap<&str, String>) -> String {
@@ -492,7 +581,9 @@ pub async fn launch_java(app: Option<&AppHandle>, inst: &Instance, account: &str
     let java = ensure_java(app, &c, major).await?;
     let id = match inst.loader.as_str() {
         "Fabric" => ensure_fabric(&c, mc).await?,
+        "Quilt" => ensure_quilt(&c, mc).await?,
         "NeoForge" => ensure_neoforge(app, &c, mc, &java).await?,
+        "Forge" => ensure_forge(app, &c, mc, &java).await?,
         _ => mc.to_string(),
     };
     let v = read_version(&id)?;
@@ -533,7 +624,8 @@ pub async fn launch_java(app: Option<&AppHandle>, inst: &Instance, account: &str
     extract_natives(&libs, &natives)?;
     let jar = jar_path(v["oxide_jar"].as_str().unwrap_or(mc));
     let mut cp: Vec<String> = Vec::new();
-    let extra: Vec<&PathBuf> = if inst.loader == "NeoForge" { Vec::new() } else { vec![&jar] };
+    let modern_forge = inst.loader == "Forge" && mc.strip_prefix("1.").and_then(|r| r.split('.').next()).and_then(|m| m.parse::<u32>().ok()).is_some_and(|m| m >= 17);
+    let extra: Vec<&PathBuf> = if inst.loader == "NeoForge" || modern_forge { Vec::new() } else { vec![&jar] };
     for p in libs.iter().map(|l| &l.path).chain(extra) {
         let s = p.to_string_lossy().into_owned();
         if !cp.contains(&s) {

@@ -59,10 +59,6 @@ fn extract_overrides(bytes: &[u8], prefixes: &[&str], dest: &Path) -> Result<(),
     Ok(())
 }
 
-fn unsupported() -> String {
-    "This pack needs Forge or Quilt, which Oxide doesn't support yet.".into()
-}
-
 pub(crate) async fn modrinth_pack(app: Option<&AppHandle>, c: &reqwest::Client, id: &str, title: &str) -> Result<String, String> {
     let versions = mc::get_json(c, &format!("https://api.modrinth.com/v2/project/{id}/version")).await?;
     let files = versions[0]["files"].as_array().ok_or("That pack has no versions.")?;
@@ -82,10 +78,12 @@ pub(crate) async fn install_mrpack(app: Option<&AppHandle>, c: &reqwest::Client,
     let mcv = deps["minecraft"].as_str().ok_or("The pack doesn't say which Minecraft version it needs.")?.to_string();
     let loader = if !deps["fabric-loader"].is_null() {
         "Fabric"
+    } else if !deps["quilt-loader"].is_null() {
+        "Quilt"
     } else if !deps["neoforge"].is_null() {
         "NeoForge"
-    } else if !deps["forge"].is_null() || !deps["quilt-loader"].is_null() {
-        return Err(unsupported());
+    } else if !deps["forge"].is_null() {
+        "Forge"
     } else {
         "Vanilla"
     };

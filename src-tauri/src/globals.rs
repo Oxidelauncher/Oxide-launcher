@@ -86,8 +86,14 @@ fn jar_loader(path: &Path) -> Option<String> {
     if z.by_name("fabric.mod.json").is_ok() {
         return Some("Fabric".into());
     }
+    if z.by_name("quilt.mod.json").is_ok() {
+        return Some("Quilt".into());
+    }
     if z.by_name("META-INF/neoforge.mods.toml").is_ok() {
         return Some("NeoForge".into());
+    }
+    if z.by_name("META-INF/mods.toml").is_ok() {
+        return Some("Forge".into());
     }
     None
 }
@@ -115,7 +121,7 @@ pub(crate) async fn apply(app: Option<&AppHandle>, inst: &Instance) -> String {
     if inst.loader != "Rust" {
         let _ = write_options(&dir, &cfg.game);
     }
-    if cfg.global_mods.is_empty() || !(inst.loader == "Fabric" || inst.loader == "NeoForge") {
+    if cfg.global_mods.is_empty() || inst.loader == "Rust" || inst.loader == "Vanilla" {
         return String::new();
     }
     let Ok(c) = client() else { return String::new() };
@@ -127,7 +133,7 @@ pub(crate) async fn apply(app: Option<&AppHandle>, inst: &Instance) -> String {
         }
         crate::mc::say(app, format!("Adding {}", m.title));
         let ok = match m.kind.as_str() {
-            "file" => m.loader.as_deref().is_none_or(|l| l == inst.loader) && safe_name(&m.id).is_ok() && fs::copy(root().join("global-mods").join(&m.id), dir.join("mods").join(&m.id)).is_ok(),
+            "file" => m.loader.as_deref().is_none_or(|l| l == inst.loader || (inst.loader == "Quilt" && l == "Fabric")) && safe_name(&m.id).is_ok() && fs::copy(root().join("global-mods").join(&m.id), dir.join("mods").join(&m.id)).is_ok(),
             _ => install_modrinth(&c, &m.id, inst).await.is_ok(),
         };
         if !ok {

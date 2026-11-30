@@ -2,7 +2,8 @@ const { invoke } = window.__TAURI__.core;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const icon = (id) => `<svg><use href="#${id}"/></svg>`;
-const loaderIcon = { Vanilla: "vanilla", Fabric: "fabric", NeoForge: "neoforge", Rust: "rust" };
+const loaderIcon = { Vanilla: "vanilla", Fabric: "fabric", Quilt: "quilt", Forge: "forge", NeoForge: "neoforge", Rust: "rust" };
+const noMods = ["Vanilla", "Rust"];
 
 let instances = [];
 let selected = null;
@@ -87,7 +88,7 @@ function renderLibrary() {
     </div>
     ${d.state === "running" ? '<button class="launch stop" data-act="stop">Stop</button>' : `<button class="launch" data-act="launch" ${d.state === "starting" ? "disabled" : ""}>${d.state === "starting" ? "Starting" : "Launch"}</button>`}
     <div class="actions">
-      <button data-act="mods" ${d.loader === "Rust" || d.loader === "Vanilla" ? 'disabled title="This instance has no mod loader"' : ""}>${icon("mods")}Add mods</button>
+      <button data-act="mods">${icon("mods")}Add mods</button>
       <button data-act="folder">${icon("folder")}Open folder</button>
     </div>
     <dl>
@@ -116,7 +117,7 @@ async function refresh() {
 
 function fillTargets() {
   const cur = $("target").value || selected;
-  const mine = instances.filter((i) => i.loader !== "Rust");
+  const mine = instances.filter((i) => !noMods.includes(i.loader));
   $("target").innerHTML = mine.map((i) => `<option value="${esc(i.name)}">${esc(i.name)}</option>`).join("");
   if (mine.some((i) => i.name === cur)) $("target").value = cur;
 }
@@ -247,6 +248,11 @@ $("inspector").addEventListener("click", async (e) => {
     if (act === "folder") await invoke("open_folder", { name: selected });
     if (act === "stop") await invoke("stop_instance", { name: selected });
     if (act === "mods") {
+      const cur = instances.find((i) => i.name === selected);
+      if (cur && noMods.includes(cur.loader)) {
+        say(`${cur.loader} instances can't use mods. Make a Fabric, Quilt, Forge or NeoForge instance.`, true);
+        return;
+      }
       show("browse");
       document.querySelectorAll("#nav [data-view]").forEach((b) => b.classList.toggle("on", b.dataset.view === "browse"));
     }
@@ -392,7 +398,28 @@ $("gresults").addEventListener("click", async (e) => {
   loadGlobals(true);
 });
 
-$("new").addEventListener("click", () => $("newdlg").showModal());
+let vseq = 0;
+
+async function loadVersions() {
+  const sel = $("newform").elements.version;
+  const mine = ++vseq;
+  sel.innerHTML = '<option value="">Loading versions</option>';
+  try {
+    const list = await invoke("list_versions", { loader: $("newform").elements.loader.value });
+    if (mine !== vseq) return;
+    sel.innerHTML = list.map((v) => `<option>${esc(v)}</option>`).join("") || '<option value="">No versions found</option>';
+  } catch (err) {
+    if (mine !== vseq) return;
+    sel.innerHTML = '<option value="">Could not load versions</option>';
+    say(String(err), true);
+  }
+}
+
+$("new").addEventListener("click", () => {
+  $("newdlg").showModal();
+  loadVersions();
+});
+$("newform").elements.loader.addEventListener("change", loadVersions);
 $("cancel").addEventListener("click", () => $("newdlg").close());
 $("newform").addEventListener("submit", async (e) => {
   e.preventDefault();

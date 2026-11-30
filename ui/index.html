@@ -12,6 +12,8 @@
   <symbol id="neoforge" viewBox="0 0 24 24"><path d="M4 8h13c0 3-2 4-4 4v3h4v3H7v-3h4v-3C8 12 5 11 4 8zM17 8h3"/></symbol>
   <symbol id="rust" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M9 16V8h3.5a2 2 0 0 1 0 4H9m4 0 2.5 4M12 2v3m0 14v3M2 12h3m14 0h3"/></symbol>
   <symbol id="vanilla" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></symbol>
+  <symbol id="forge" viewBox="0 0 24 24"><path d="M5 5h9v4l5 3v3H5zM3 19h18"/></symbol>
+  <symbol id="quilt" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 12h16M12 4v16"/></symbol>
   <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="mods" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></symbol>
   <symbol id="folder" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></symbol>
@@ -127,9 +129,9 @@
   <form method="dialog" id="newform">
     <h2>New instance</h2>
     <label>Name<input name="name" required maxlength="40" autocomplete="off"></label>
-    <label>Minecraft version<input name="version" value="1.21.4" required maxlength="16" autocomplete="off"></label>
+    <label>Minecraft version<select name="version" required></select></label>
     <label>Loader
-      <select name="loader"><option>Vanilla</option><option selected>Fabric</option><option>NeoForge</option><option>Rust</option></select>
+      <select name="loader"><option>Vanilla</option><option selected>Fabric</option><option>Quilt</option><option>Forge</option><option>NeoForge</option><option>Rust</option></select>
     </label>
     <div class="dlgbtns">
       <button type="button" class="new" id="cancel">Cancel</button>
