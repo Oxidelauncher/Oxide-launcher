@@ -87,7 +87,7 @@ fn sha1_hex(bytes: &[u8]) -> String {
     hex::encode(Sha1::digest(bytes))
 }
 
-async fn download(c: &reqwest::Client, url: &str, dest: &Path, sha1: Option<&str>, size: Option<u64>) -> Result<(), String> {
+pub(crate) async fn download(c: &reqwest::Client, url: &str, dest: &Path, sha1: Option<&str>, size: Option<u64>) -> Result<(), String> {
     if dest.is_file() {
         if size.is_some() && fs::metadata(dest).map(|m| m.len()).ok() == size {
             return Ok(());
@@ -523,14 +523,16 @@ async fn forge_games(c: &reqwest::Client) -> Result<HashSet<String>, String> {
 
 #[tauri::command]
 pub async fn list_versions(loader: String) -> Result<Vec<String>, String> {
-    if loader == "Rust" {
-        return Ok(vec!["26.3".into()]);
-    }
     let c = client()?;
     let manifest = get_json(&c, "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json").await?;
     let releases: Vec<String> = manifest["versions"].as_array().into_iter().flatten().filter(|v| v["type"] == "release").filter_map(|v| v["id"].as_str().map(String::from)).collect();
     let allowed = match loader.as_str() {
         "Vanilla" => return Ok(releases),
+        "Rust" => {
+            let hi = releases.iter().position(|v| v == "26.3").unwrap_or(0);
+            let lo = releases.iter().position(|v| v == "1.20").unwrap_or(releases.len().saturating_sub(1));
+            return Ok(releases.get(hi..=lo.max(hi)).map(<[String]>::to_vec).unwrap_or_default());
+        }
         "Fabric" => game_versions(&c, "https://meta.fabricmc.net/v2/versions/game").await?,
         "Quilt" => game_versions(&c, "https://meta.quiltmc.org/v3/versions/game").await?,
         "NeoForge" => neoforge_games(&c).await?,
@@ -572,10 +574,28 @@ pub(crate) fn offline_uuid(name: &str) -> String {
     format!("{}-{}-{}-{}-{}", &h[0..8], &h[8..12], &h[12..16], &h[16..20], &h[20..32])
 }
 
+async fn ensure_libs(app: Option<&AppHandle>, c: &reqwest::Client, v: &Value) -> Result<Vec<Lib>, String> {
+    let libs = libs_of(v);
+    let mut items = Vec::new();
+    for l in &libs {
+        match &l.url {
+            Some(u) => items.push(Item { url: u.clone(), dest: l.path.clone(), sha1: l.sha1.clone(), trust: None }),
+            None if l.path.is_file() => {}
+            None => return Err(format!("A library is missing: {}. Try reinstalling the loader.", l.path.file_name().and_then(|f| f.to_str()).unwrap_or("?"))),
+        }
+    }
+    download_all(app, c, "Downloading libraries", items).await?;
+    Ok(libs)
+}
+
 async fn ensure_assets(app: Option<&AppHandle>, c: &reqwest::Client, v: &Value) -> Result<String, String> {
+    ensure_assets_at(app, c, v, &mcdir().join("assets").join("indexes")).await
+}
+
+async fn ensure_assets_at(app: Option<&AppHandle>, c: &reqwest::Client, v: &Value, indexes_dir: &Path) -> Result<String, String> {
     let idx = &v["assetIndex"];
     let idx_id = idx["id"].as_str().unwrap_or("legacy").to_string();
-    let idx_path = mcdir().join("assets").join("indexes").join(format!("{idx_id}.json"));
+    let idx_path = indexes_dir.join(format!("{idx_id}.json"));
     download(c, idx["url"].as_str().unwrap_or(""), &idx_path, idx["sha1"].as_str(), None).await?;
     let index: Value = serde_json::from_str(&fs::read_to_string(&idx_path).map_err(es)?).map_err(es)?;
     let objects = mcdir().join("assets").join("objects");
@@ -595,18 +615,38 @@ async fn ensure_assets(app: Option<&AppHandle>, c: &reqwest::Client, v: &Value) 
     Ok(idx_id)
 }
 
-pub(crate) async fn prepare_game(app: Option<&AppHandle>, mc: &str) -> Result<(PathBuf, PathBuf), String> {
+pub(crate) struct Pinned {
+    pub client_jar: PathBuf,
+    pub server_jar: PathBuf,
+    pub libraries: PathBuf,
+    pub assets: PathBuf,
+    pub java: PathBuf,
+}
+
+pub(crate) async fn prepare_pinned(app: Option<&AppHandle>, dir: &Path, manifest: &Path) -> Result<Pinned, String> {
     let c = client()?;
-    ensure_vanilla(app, &c, mc).await?;
-    let v = read_version(mc)?;
-    ensure_assets(app, &c, &v).await?;
-    let server = &v["downloads"]["server"];
-    let jar = mcdir().join("versions").join(mc).join("server.jar");
-    say(app, "Downloading the server jar");
-    download(&c, server["url"].as_str().unwrap_or(""), &jar, server["sha1"].as_str(), None).await?;
+    let v: Value = serde_json::from_str(&fs::read_to_string(manifest).map_err(es)?).map_err(es)?;
+    ensure_libs(app, &c, &v).await?;
+    let assets = dir.join("oxide-assets");
+    ensure_assets_at(app, &c, &v, &assets.join("indexes")).await?;
+    let objects = assets.join("objects");
+    if !objects.exists() {
+        let shared = mcdir().join("assets").join("objects");
+        let made = Command::new("cmd").arg("/C").arg("mklink").arg("/J").arg(&objects).arg(&shared).creation_flags(NO_WINDOW).output().map_err(es)?;
+        if !made.status.success() {
+            return Err("Couldn't link the shared game assets for Horizon.".into());
+        }
+    }
+    let client_jar = dir.join("oxide-client.jar");
+    let server_jar = dir.join("oxide-server.jar");
+    for (key, dest) in [("client", &client_jar), ("server", &server_jar)] {
+        let d = &v["downloads"][key];
+        say(app, format!("Downloading the Minecraft {key} jar"));
+        download(&c, d["url"].as_str().unwrap_or(""), dest, d["sha1"].as_str(), None).await?;
+    }
     let major = v["javaVersion"]["majorVersion"].as_u64().unwrap_or(25);
     let java = ensure_java(app, &c, major).await?;
-    Ok((jar, java))
+    Ok(Pinned { client_jar, server_jar, libraries: mcdir().join("libraries"), assets, java })
 }
 
 pub async fn launch_java(app: Option<&AppHandle>, inst: &Instance, account: &str) -> Result<Child, String> {
@@ -624,16 +664,7 @@ pub async fn launch_java(app: Option<&AppHandle>, inst: &Instance, account: &str
         _ => mc.to_string(),
     };
     let v = read_version(&id)?;
-    let libs = libs_of(&v);
-    let mut items = Vec::new();
-    for l in &libs {
-        match &l.url {
-            Some(u) => items.push(Item { url: u.clone(), dest: l.path.clone(), sha1: l.sha1.clone(), trust: None }),
-            None if l.path.is_file() => {}
-            None => return Err(format!("A library is missing: {}. Try reinstalling the loader.", l.path.file_name().and_then(|f| f.to_str()).unwrap_or("?"))),
-        }
-    }
-    download_all(app, &c, "Downloading libraries", items).await?;
+    let libs = ensure_libs(app, &c, &v).await?;
 
     let idx_id = ensure_assets(app, &c, &v).await?;
 

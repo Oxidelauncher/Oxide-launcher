@@ -92,6 +92,8 @@ struct Hit {
 struct Status {
     horizon_path: String,
     pomme_path: String,
+    horizon_installed: bool,
+    pomme_installed: bool,
 }
 
 fn root() -> PathBuf {
@@ -259,20 +261,7 @@ fn open_folder(name: String) -> Result<(), String> {
 #[tauri::command]
 fn get_status() -> Result<Status, String> {
     let cfg = read_config()?;
-    Ok(Status { horizon_path: cfg.horizon_path, pomme_path: cfg.pomme_path })
-}
-
-#[tauri::command]
-fn set_client_path(which: String, path: String) -> Result<(), String> {
-    let path = path.trim().trim_matches('"').to_string();
-    if !path.is_empty() && !(Path::new(&path).is_file() && path.to_lowercase().ends_with(".exe")) {
-        return Err("That isn't an .exe file that exists.".into());
-    }
-    match which.as_str() {
-        "horizon" => set_config(|c| c.horizon_path = path),
-        "pomme" => set_config(|c| c.pomme_path = path),
-        _ => Err("Unknown client.".into()),
-    }
+    Ok(Status { horizon_path: cfg.horizon_path, pomme_path: cfg.pomme_path, horizon_installed: clients::installed("horizon"), pomme_installed: clients::installed("pomme") })
 }
 
 fn allowed_url(url: &str) -> bool {
@@ -367,7 +356,7 @@ fn set_instance_account(name: String, account: String) -> Result<(), String> {
 
 async fn launch_inner(app: &tauri::AppHandle, inst: &Instance, account: &str) -> Result<std::process::Child, String> {
     if inst.loader == "Rust" {
-        clients::start_client(app, "horizon").await
+        clients::start_instance(app, inst, account).await
     } else {
         mc::launch_java(Some(app), inst, account).await
     }
@@ -523,7 +512,6 @@ fn main() {
             create_instance,
             open_folder,
             get_status,
-            set_client_path,
             clients::launch_client,
             clients::install_client,
             open_url,
@@ -663,6 +651,10 @@ mod tests {
             assert!(v.iter().any(|x| x == "1.21.4") || l == "Forge" || l == "NeoForge", "{l} list misses 1.21.4");
             assert!(!v.is_empty(), "{l} list is empty");
         }
+        let rust = tauri::async_runtime::block_on(mc::list_versions("Rust".into())).unwrap();
+        assert_eq!(rust.first().map(String::as_str), Some("26.3"));
+        assert_eq!(rust.last().map(String::as_str), Some("1.20"));
+        assert!(rust.iter().any(|x| x == "1.21.4"));
     }
 
     #[test]
@@ -684,20 +676,5 @@ mod tests {
         assert!(!allowed_url("https://pomme.rs.evil.com"));
         assert!(!allowed_url("javascript:alert(1)"));
         assert!(!allowed_url("https://github.com/PommeMC/Client/../../evil"));
-    }
-
-    #[test]
-    fn client_path_must_be_an_exe() {
-        let tmp = std::env::temp_dir().join("oxide-client-test");
-        let _ = fs::remove_dir_all(&tmp);
-        std::env::set_var("APPDATA", &tmp);
-        fs::create_dir_all(root()).unwrap();
-        let toml = concat!(env!("CARGO_MANIFEST_DIR"), "\\Cargo.toml");
-        assert!(set_client_path("pomme".into(), toml.into()).is_err());
-        assert!(set_client_path("nope".into(), String::new()).is_err());
-        let notepad = r"C:\Windows\System32\notepad.exe";
-        assert!(set_client_path("pomme".into(), notepad.into()).is_ok());
-        assert_eq!(get_status().unwrap().pomme_path, notepad);
-        let _ = fs::remove_dir_all(&tmp);
     }
 }

@@ -220,13 +220,15 @@ async function loadExperimental() {
     return;
   }
   for (const k of ["horizon", "pomme"]) {
-    $(`${k}-path`).value = s[`${k}_path`];
-    $(`${k}-launch`).disabled = !s[`${k}_path`];
+    $(`${k}-launch`).disabled = !s[`${k}_installed`];
+    const ib = document.querySelector(`#v-experimental button[data-act="install"][data-client="${k}"]`);
+    ib.textContent = s[`${k}_installed`] ? "Reinstall" : "Install";
+    ib.dataset.force = s[`${k}_installed`] ? "1" : "";
   }
   if (!s.horizon_path && !autoHorizon) {
     autoHorizon = true;
     say("Installing Horizon");
-    invoke("install_client", { which: "horizon" })
+    invoke("install_client", { which: "horizon", force: false })
       .then((m) => {
         say(m);
         loadExperimental();
@@ -465,15 +467,10 @@ $("v-experimental").addEventListener("click", async (e) => {
     if (b.dataset.act === "install") {
       b.disabled = true;
       try {
-        say(await invoke("install_client", { which }));
+        say(await invoke("install_client", { which, force: b.dataset.force === "1" }));
       } finally {
         b.disabled = false;
       }
-      loadExperimental();
-    }
-    if (b.dataset.act === "save") {
-      await invoke("set_client_path", { which, path: $(`${which}-path`).value });
-      say("Saved");
       loadExperimental();
     }
     if (b.dataset.act === "launch") {
