@@ -134,7 +134,7 @@ fn b64url(b: &[u8]) -> String {
 const NEEDS_OWNER: &str = "Sign in with a Microsoft account that owns Minecraft first.";
 
 fn owns(a: &Accounts) -> bool {
-    !cfg!(feature = "gate") || a.list.iter().any(|x| x.kind == "microsoft")
+    a.list.iter().any(|x| x.kind == "microsoft")
 }
 
 fn valid_name(name: &str) -> bool {

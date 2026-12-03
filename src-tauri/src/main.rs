@@ -97,7 +97,7 @@ struct Status {
 }
 
 fn root() -> PathBuf {
-    PathBuf::from(std::env::var("APPDATA").unwrap_or_default()).join(if cfg!(feature = "gate") { "oxide-online" } else { "oxide" })
+    PathBuf::from(std::env::var("APPDATA").unwrap_or_default()).join("oxide")
 }
 
 fn slug(name: &str) -> String {
@@ -498,15 +498,6 @@ async fn install_mod(source: String, id: String, instance: String) -> Result<Str
 
 fn main() {
     tauri::Builder::default()
-        .setup(|app| {
-            if cfg!(feature = "gate") {
-                use tauri::Manager;
-                if let Some(w) = app.get_webview_window("main") {
-                    let _ = w.set_title("Oxide Online");
-                }
-            }
-            Ok(())
-        })
         .invoke_handler(tauri::generate_handler![
             list_instances,
             create_instance,
@@ -634,11 +625,7 @@ mod tests {
             Some(b) => fs::write(root().join("accounts.json"), b).unwrap(),
             None => auth::test_clear(),
         }
-        if cfg!(feature = "gate") {
-            assert!(blocked.is_err(), "offline account was allowed without a Microsoft account");
-        } else {
-            assert!(blocked.is_ok());
-        }
+        assert!(blocked.is_err(), "offline account was allowed without a Microsoft account");
         assert!(owner_ok);
     }
 
